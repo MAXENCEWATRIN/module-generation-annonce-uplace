@@ -1,5 +1,8 @@
-import type { ChangeEvent } from 'react';
-import type { FurnishingType, TransactionType } from '@uplace/shared';
+import type {
+  ChargeSettlementMode,
+  FurnishingType,
+  TransactionType,
+} from '@uplace/shared';
 import {
   CHARGE_MODE_LABELS,
   CHARGE_MODES,
@@ -7,249 +10,208 @@ import {
   TRANSACTION_LABELS,
 } from '../labels';
 import type { FormState } from '../form-state';
-import { Button } from './ui/button';
-import { Card, CardContent } from './ui/card';
+import { StepCard } from './StepCard';
+import { Dropzone } from './Dropzone';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
-import { Select } from './ui/select';
+import { PillGroup, type PillOption } from './ui/pill-group';
 
 interface Props {
   state: FormState;
   file: File | null;
-  loading: boolean;
   onChange: <K extends keyof FormState>(key: K, value: FormState[K]) => void;
   onFileChange: (file: File | null) => void;
-  onGenerate: () => void;
-  onPrettify: () => void;
 }
 
-export function AnnonceForm({
-  state,
-  file,
-  loading,
-  onChange,
-  onFileChange,
-  onGenerate,
-  onPrettify,
-}: Props) {
+const TRANSACTION_OPTIONS = (
+  Object.keys(TRANSACTION_LABELS) as TransactionType[]
+).map<PillOption<TransactionType>>((v) => ({ value: v, label: TRANSACTION_LABELS[v] }));
+
+const FURNISHING_OPTIONS = (
+  Object.keys(FURNISHING_LABELS) as FurnishingType[]
+).map<PillOption<FurnishingType>>((v) => ({ value: v, label: FURNISHING_LABELS[v] }));
+
+const CHARGE_MODE_OPTIONS = CHARGE_MODES.map<PillOption<ChargeSettlementMode>>((v) => ({
+  value: v,
+  label: CHARGE_MODE_LABELS[v],
+}));
+
+export function AnnonceForm({ state, file, onChange, onFileChange }: Props) {
   const isRental = state.transactionType === 'RENTAL';
-
-  const handleFile = (e: ChangeEvent<HTMLInputElement>) => {
-    onFileChange(e.target.files?.[0] ?? null);
-  };
-
-  const canSubmit = file !== null && !loading;
+  const presStep = isRental ? 4 : 3;
 
   return (
-    <Card>
-      <CardContent>
-        <form className="flex flex-col" onSubmit={(e) => e.preventDefault()}>
-          <SectionTitle first>1. Le bien</SectionTitle>
+    <>
+      <StepCard step={1} title="Type d'opération">
+        <PillGroup
+          name="Type d'opération"
+          value={state.transactionType}
+          options={TRANSACTION_OPTIONS}
+          onChange={(v) => onChange('transactionType', v)}
+        />
+      </StepCard>
 
-          <Field label="Type de transaction">
-            <div className="flex gap-4">
-              {(Object.keys(TRANSACTION_LABELS) as TransactionType[]).map((t) => (
-                <RadioLabel key={t}>
-                  <input
-                    type="radio"
-                    name="transactionType"
-                    className="accent-primary"
-                    checked={state.transactionType === t}
-                    onChange={() => onChange('transactionType', t)}
-                  />
-                  {TRANSACTION_LABELS[t]}
-                </RadioLabel>
-              ))}
-            </div>
-          </Field>
-
-          {isRental && (
-            <fieldset className="my-2 rounded-md border p-3.5">
-              <legend className="px-1.5 font-semibold">
-                2. Informations locatives (obligatoires)
-              </legend>
-
-              <Field label="Logement">
-                <div className="flex gap-4">
-                  {(Object.keys(FURNISHING_LABELS) as FurnishingType[]).map((f) => (
-                    <RadioLabel key={f}>
-                      <input
-                        type="radio"
-                        name="furnishing"
-                        className="accent-primary"
-                        checked={state.furnishing === f}
-                        onChange={() => onChange('furnishing', f)}
-                      />
-                      {FURNISHING_LABELS[f]}
-                    </RadioLabel>
-                  ))}
-                </div>
-              </Field>
-
-              <MoneyField
-                label="Loyer mensuel (hors charges)"
-                value={state.monthlyRentExcludingCharges}
-                onChange={(v) => onChange('monthlyRentExcludingCharges', v)}
-              />
-              <MoneyField
-                label="Charges locatives (par mois)"
-                value={state.chargesAmount}
-                onChange={(v) => onChange('chargesAmount', v)}
-              />
-
-              <Field label="Mode de règlement des charges">
-                <Select
-                  value={state.chargesSettlementMode}
-                  onChange={(e) =>
-                    onChange(
-                      'chargesSettlementMode',
-                      e.target.value as FormState['chargesSettlementMode'],
-                    )
-                  }
-                >
-                  {CHARGE_MODES.map((m) => (
-                    <option key={m} value={m}>
-                      {CHARGE_MODE_LABELS[m]}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-
-              <MoneyField
-                label="Honoraires TTC agence (à la charge du locataire)"
-                value={state.agencyFeesTtc}
-                onChange={(v) => onChange('agencyFeesTtc', v)}
-              />
-              <MoneyField
-                label="Dépôt de garantie (si applicable)"
-                value={state.securityDeposit}
-                onChange={(v) => onChange('securityDeposit', v)}
-                optional
-              />
-              <MoneyField
-                label="Honoraires TTC état des lieux d'entrée (si applicable)"
-                value={state.inventoryFeesEntry}
-                onChange={(v) => onChange('inventoryFeesEntry', v)}
-                optional
-              />
-            </fieldset>
-          )}
-
-          <SectionTitle>{isRental ? '3.' : '2.'} Rapport DPE (PDF)</SectionTitle>
-          <Field label="Fichier du DPE">
-            <Input type="file" accept="application/pdf,.pdf" onChange={handleFile} />
-            {file && (
-              <small className="text-muted-foreground mt-1.5 block">
-                Sélectionné : {file.name}
-              </small>
-            )}
-          </Field>
-          <Field
+      <StepCard
+        step={2}
+        title="Rapport DPE"
+        description="Déposez le PDF du diagnostic de performance énergétique. Les données sont extraites côté serveur (ADEME puis PDF)."
+      >
+        <Dropzone file={file} onFileChange={onFileChange} />
+        <div className="mt-4">
+          <FieldLabel
+            htmlFor="numeroDpe"
             label="N° DPE"
-            hint="facultatif (13 caractères, accélère et fiabilise via l'ADEME)"
-          >
-            <Input
-              type="text"
-              maxLength={13}
-              value={state.numeroDpe}
-              placeholder="ex. 2287E0334980E"
-              onChange={(e) => onChange('numeroDpe', e.target.value)}
-            />
-          </Field>
+            hint="facultatif (13 caractères — accélère et fiabilise via l'ADEME)"
+          />
+          <Input
+            id="numeroDpe"
+            type="text"
+            maxLength={13}
+            value={state.numeroDpe}
+            placeholder="ex. 2287E0334980E"
+            onChange={(e) => onChange('numeroDpe', e.target.value)}
+          />
+        </div>
+      </StepCard>
 
-          <SectionTitle>{isRental ? '4.' : '3.'} Présentation (texte uniquement)</SectionTitle>
-          <Field label="Votre nom" hint="facultatif, sinon laissé en [NOM prénom] à compléter">
+      {isRental && (
+        <StepCard
+          step={3}
+          title="Conditions de location"
+          description="Mentions légalement obligatoires (loi n° 89-462)."
+        >
+          <div className="mb-4">
+            <FieldLabel label="Logement" />
+            <PillGroup
+              name="Logement"
+              value={state.furnishing}
+              options={FURNISHING_OPTIONS}
+              onChange={(v) => onChange('furnishing', v)}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <MoneyField
+              id="loyer"
+              label="Loyer mensuel (hors charges)"
+              value={state.monthlyRentExcludingCharges}
+              onChange={(v) => onChange('monthlyRentExcludingCharges', v)}
+            />
+            <MoneyField
+              id="charges"
+              label="Charges locatives (par mois)"
+              value={state.chargesAmount}
+              onChange={(v) => onChange('chargesAmount', v)}
+            />
+            <MoneyField
+              id="agencyFees"
+              label="Honoraires TTC agence (à charge locataire)"
+              value={state.agencyFeesTtc}
+              onChange={(v) => onChange('agencyFeesTtc', v)}
+            />
+            <MoneyField
+              id="deposit"
+              label="Dépôt de garantie"
+              value={state.securityDeposit}
+              onChange={(v) => onChange('securityDeposit', v)}
+              optional
+            />
+            <MoneyField
+              id="inventoryFees"
+              label="Honoraires TTC état des lieux d'entrée"
+              value={state.inventoryFeesEntry}
+              onChange={(v) => onChange('inventoryFeesEntry', v)}
+              optional
+            />
+            <div>
+              <FieldLabel label="Mode de règlement des charges" />
+              <PillGroup
+                name="Mode de règlement des charges"
+                value={state.chargesSettlementMode}
+                options={CHARGE_MODE_OPTIONS}
+                onChange={(v) => onChange('chargesSettlementMode', v)}
+              />
+            </div>
+          </div>
+        </StepCard>
+      )}
+
+      <StepCard
+        step={presStep}
+        title="Présentation"
+        description="Facultatif — utilisé uniquement pour le texte de l'annonce."
+      >
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <FieldLabel
+              htmlFor="agentName"
+              label="Votre nom"
+              hint="sinon laissé en [NOM prénom]"
+            />
             <Input
+              id="agentName"
               type="text"
               value={state.agentName}
               placeholder="ex. Julie Martin"
               onChange={(e) => onChange('agentName', e.target.value)}
             />
-          </Field>
-          <Field
-            label="Nom de l'agence"
-            hint="facultatif, sinon laissé en [agence] à compléter"
-          >
+          </div>
+          <div>
+            <FieldLabel
+              htmlFor="agencyName"
+              label="Nom de l'agence"
+              hint="sinon laissé en [agence]"
+            />
             <Input
+              id="agencyName"
               type="text"
               value={state.agencyName}
               placeholder="ex. Immo Soleil"
               onChange={(e) => onChange('agencyName', e.target.value)}
             />
-          </Field>
-
-          <div className="mt-4 flex flex-wrap gap-3">
-            <Button type="button" variant="outline" disabled={!canSubmit} onClick={onGenerate}>
-              Générer le DTO (JSON)
-            </Button>
-            <Button type="button" disabled={!canSubmit} onClick={onPrettify}>
-              Générer l'annonce (texte)
-            </Button>
           </div>
-          {!file && (
-            <small className="text-muted-foreground mt-1.5 block">
-              Un fichier PDF est requis.
-            </small>
-          )}
-        </form>
-      </CardContent>
-    </Card>
+        </div>
+      </StepCard>
+    </>
   );
 }
 
-function SectionTitle({
-  children,
-  first,
-}: {
-  children: React.ReactNode;
-  first?: boolean;
-}) {
-  return (
-    <h2 className={`mb-2.5 border-b pb-1.5 text-base font-semibold ${first ? 'mt-0' : 'mt-4'}`}>
-      {children}
-    </h2>
-  );
-}
-
-function Field({
+function FieldLabel({
   label,
   hint,
-  children,
+  htmlFor,
 }: {
   label: string;
   hint?: string;
-  children: React.ReactNode;
+  htmlFor?: string;
 }) {
   return (
-    <div className="my-3">
-      <Label className="mb-1.5 block">
-        {label}
-        {hint && <em className="text-muted-foreground ml-1 font-normal not-italic">— {hint}</em>}
-      </Label>
-      {children}
-    </div>
+    <Label htmlFor={htmlFor} className="mb-1.5 block text-[12.5px] font-medium text-[#374151]">
+      {label}
+      {hint && <em className="text-muted-foreground ml-1 font-normal not-italic">— {hint}</em>}
+    </Label>
   );
 }
 
-function RadioLabel({ children }: { children: React.ReactNode }) {
-  return <label className="inline-flex items-center gap-1.5 text-sm font-normal">{children}</label>;
-}
-
 function MoneyField({
+  id,
   label,
   value,
   onChange,
   optional,
 }: {
+  id: string;
   label: string;
   value: string;
   onChange: (v: string) => void;
   optional?: boolean;
 }) {
   return (
-    <Field label={label} hint={optional ? 'facultatif' : undefined}>
+    <div>
+      <FieldLabel htmlFor={id} label={label} hint={optional ? 'facultatif' : undefined} />
       <div className="relative flex items-center">
         <Input
+          id={id}
           type="number"
           min="0"
           step="0.01"
@@ -263,6 +225,6 @@ function MoneyField({
           €
         </span>
       </div>
-    </Field>
+    </div>
   );
 }

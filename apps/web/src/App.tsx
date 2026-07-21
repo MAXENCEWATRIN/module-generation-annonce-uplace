@@ -1,26 +1,29 @@
 import { useState } from 'react';
-import { AlertTriangle, Loader2 } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, FileJson, Sparkles } from 'lucide-react';
 import type { AnnonceDto } from '@uplace/shared';
 import { ApiError, generateAnnonce, prettifyAnnonce } from './api';
 import { AnnonceForm } from './components/AnnonceForm';
 import { AnnonceResult } from './components/AnnonceResult';
 import { PrettyResult } from './components/PrettyResult';
-import { Badge } from './components/ui/badge';
-import { cn } from './lib/utils';
+import { StepCard } from './components/StepCard';
+import { Toast, useToast } from './components/Toast';
+import { Button } from './components/ui/button';
+import { UPLACE_LOGO_DATA_URI } from './logo';
 import { AdemeDebugPanel } from './debug/AdemeDebugPanel'; // ⚠️ TEMPORAIRE (debug)
 import { DebugPanel } from './debug/DebugPanel'; // ⚠️ TEMPORAIRE (debug)
 import { buildFormData, INITIAL_FORM, type FormState } from './form-state';
 
-type Tab = 'generate' | 'debug' | 'ademe';
+type View = 'main' | 'debug' | 'ademe';
 
 export function App() {
-  const [tab, setTab] = useState<Tab>('generate');
+  const [view, setView] = useState<View>('main');
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
   const [file, setFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [dto, setDto] = useState<AnnonceDto | null>(null);
   const [pretty, setPretty] = useState<string | null>(null);
+  const { message: toast, show: showToast } = useToast();
 
   const change = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
@@ -40,66 +43,64 @@ export function App() {
       }
     } catch (err) {
       setError(
-        err instanceof ApiError
-          ? err
-          : new ApiError('Erreur réseau : API injoignable.'),
+        err instanceof ApiError ? err : new ApiError('Erreur réseau : API injoignable.'),
       );
     } finally {
       setLoading(false);
     }
   };
 
+  const resultStep = form.transactionType === 'RENTAL' ? 5 : 4;
+  const canSubmit = file !== null && !loading;
+
   return (
-    <div className="mx-auto max-w-6xl px-5 py-8 pb-16">
-      <header className="mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Générateur d'annonce immobilière
-        </h1>
-        <p className="text-muted-foreground mt-1">
-          Déposez un rapport DPE (PDF), renseignez les informations obligatoires,
-          puis générez le DTO ou l'annonce prête à publier.
-        </p>
+    <div className="min-h-screen">
+      <header className="bg-card flex items-center justify-between border-b px-7 py-3.5">
+        <img src={UPLACE_LOGO_DATA_URI} alt="uplace" className="block h-8" />
       </header>
 
-      <nav className="mb-5 flex gap-1 border-b">
-        <TabButton active={tab === 'generate'} onClick={() => setTab('generate')}>
-          Génération
-        </TabButton>
-        <TabButton active={tab === 'debug'} onClick={() => setTab('debug')}>
-          Debug PDF{' '}
-          <Badge variant="warning" className="ml-1">
-            TEMP
-          </Badge>
-        </TabButton>
-        <TabButton active={tab === 'ademe'} onClick={() => setTab('ademe')}>
-          ADEME{' '}
-          <Badge variant="warning" className="ml-1">
-            TEMP
-          </Badge>
-        </TabButton>
-      </nav>
+      {view === 'main' ? (
+        <main className="mx-auto max-w-[880px] px-5 pt-8 pb-20">
+          <div className="mb-6 text-center">
+            <h1 className="text-[30px] font-bold tracking-tight">
+              Créez votre annonce{' '}
+              <span className="text-primary">à partir de votre DPE</span>
+            </h1>
+            <p className="text-muted-foreground mx-auto mt-2 max-w-[520px] text-[14.5px]">
+              Déposez votre DPE, complétez les informations obligatoires, et l'annonce se
+              rédige dans le respect de la réglementation française.
+            </p>
+          </div>
 
-      {tab === 'debug' ? (
-        <DebugPanel />
-      ) : tab === 'ademe' ? (
-        <AdemeDebugPanel />
-      ) : (
-        <main className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-          <AnnonceForm
-            state={form}
-            file={file}
-            loading={loading}
-            onChange={change}
-            onFileChange={setFile}
-            onGenerate={() => void run('dto')}
-            onPrettify={() => void run('pretty')}
-          />
+          <AnnonceForm state={form} file={file} onChange={change} onFileChange={setFile} />
 
-          <section className="min-h-[200px] rounded-xl border bg-card p-6 shadow-sm">
+          <StepCard step={resultStep} title="Votre annonce">
+            <div className="mb-4 flex flex-wrap gap-2">
+              <Button type="button" disabled={!canSubmit} onClick={() => void run('pretty')}>
+                <Sparkles className="size-4" />
+                Générer l'annonce
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!canSubmit}
+                onClick={() => void run('dto')}
+              >
+                <FileJson className="size-4" />
+                Voir le DTO (JSON)
+              </Button>
+            </div>
+
+            {!file && (
+              <p className="text-muted-foreground text-[13px]">
+                Déposez d'abord le PDF du DPE (étape 2) pour activer la génération.
+              </p>
+            )}
+
             {loading && (
-              <p className="text-muted-foreground flex items-center gap-2">
-                <Loader2 className="size-4 animate-spin" />
-                Traitement en cours…
+              <p className="text-muted-foreground flex items-center gap-2 text-[13.5px]">
+                <span className="bg-primary size-2 animate-pulse rounded-full" />
+                Génération en cours…
               </p>
             )}
 
@@ -120,39 +121,60 @@ export function App() {
               </div>
             )}
 
-            {!loading && !error && !dto && !pretty && (
-              <p className="text-muted-foreground">Le résultat s'affichera ici.</p>
+            {!loading && !error && !dto && !pretty && file && (
+              <p className="text-muted-foreground text-[13px] italic">
+                L'annonce apparaîtra ici une fois générée.
+              </p>
             )}
 
+            {pretty && (
+              <PrettyResult text={pretty} onCopied={() => showToast('Annonce copiée ✓')} />
+            )}
             {dto && <AnnonceResult dto={dto} />}
-            {pretty && <PrettyResult text={pretty} />}
-          </section>
+          </StepCard>
+
+          <DebugLinks onOpen={setView} />
+        </main>
+      ) : (
+        <main className="mx-auto max-w-[980px] px-5 pt-8 pb-20">
+          <button
+            type="button"
+            onClick={() => setView('main')}
+            className="text-muted-foreground hover:text-foreground mb-4 inline-flex cursor-pointer items-center gap-1.5 text-sm font-medium"
+          >
+            <ArrowLeft className="size-4" />
+            Retour au générateur
+          </button>
+          {view === 'debug' ? <DebugPanel /> : <AdemeDebugPanel />}
         </main>
       )}
+
+      <Toast message={toast} />
     </div>
   );
 }
 
-function TabButton({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
+// ⚠️ TEMPORAIRE (debug) — liens vers les outils de diagnostic, à retirer avant fusion uplace-app.
+function DebugLinks({ onOpen }: { onOpen: (v: View) => void }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        'flex items-center border-b-2 border-transparent px-4 py-2.5 text-sm font-semibold text-muted-foreground transition-colors',
-        active && 'border-primary text-primary',
-      )}
-    >
-      {children}
-    </button>
+    <footer className="text-muted-foreground mt-10 border-t pt-5 text-center text-xs">
+      <span className="mr-2">Outils de diagnostic (temporaires) :</span>
+      <button
+        type="button"
+        onClick={() => onOpen('debug')}
+        className="hover:text-foreground cursor-pointer underline"
+      >
+        Debug PDF
+      </button>
+      <span className="mx-1.5">·</span>
+      <button
+        type="button"
+        onClick={() => onOpen('ademe')}
+        className="hover:text-foreground cursor-pointer underline"
+      >
+        ADEME
+      </button>
+    </footer>
   );
 }
 
