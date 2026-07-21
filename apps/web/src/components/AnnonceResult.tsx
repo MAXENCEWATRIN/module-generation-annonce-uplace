@@ -7,6 +7,7 @@ import {
   TRANSACTION_LABELS,
 } from '../labels';
 import { Badge } from './ui/badge';
+import { DpeBadges } from './DpeBadges';
 
 const euro = new Intl.NumberFormat('fr-FR', {
   style: 'currency',
@@ -46,7 +47,14 @@ export function AnnonceResult({ dto }: { dto: AnnonceDto }) {
 
   return (
     <div>
-      <h3 className="mb-3 text-lg font-semibold">DTO de l'annonce</h3>
+      <div className="mb-4">
+        <DpeBadges
+          energyClass={e.energyClass}
+          gesClass={e.gesClass}
+          consumption={e.energyConsumptionKwhM2Year}
+          emissions={e.gesEmissionsKgCo2M2Year}
+        />
+      </div>
 
       <Row label="Transaction">{TRANSACTION_LABELS[dto.transactionType]}</Row>
 

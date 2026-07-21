@@ -1,40 +1,32 @@
-import { useState } from 'react';
-import { Check, Copy } from 'lucide-react';
+import { Copy } from 'lucide-react';
 import { Button } from './ui/button';
-import { Textarea } from './ui/textarea';
 
-export function PrettyResult({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
+interface Props {
+  text: string;
+  onCopied?: () => void;
+}
 
+export function PrettyResult({ text, onCopied }: Props) {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      onCopied?.();
     } catch {
-      setCopied(false);
+      /* clipboard indisponible — silencieux */
     }
   };
 
   return (
     <div>
-      <div className="flex items-center justify-between">
-        <h3 className="text-lg font-semibold">Annonce rédigée</h3>
+      <div className="border-input max-h-[600px] overflow-y-auto rounded-[10px] border bg-muted/40 p-5.5 text-[14.5px] leading-[1.75] whitespace-pre-wrap">
+        {text}
+      </div>
+      <div className="mt-3.5 flex flex-wrap gap-2">
         <Button type="button" variant="outline" size="sm" onClick={copy}>
-          {copied ? (
-            <>
-              <Check className="size-4" />
-              Copié
-            </>
-          ) : (
-            <>
-              <Copy className="size-4" />
-              Copier
-            </>
-          )}
+          <Copy className="size-4" />
+          Copier l'annonce
         </Button>
       </div>
-      <Textarea className="mt-3 resize-y bg-slate-50" readOnly value={text} rows={16} />
     </div>
   );
 }
