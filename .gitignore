@@ -1,0 +1,15 @@
+node_modules/
+dist/
+*.log
+.env
+.env.*
+!.env.example
+coverage/
+.DS_Store
+.idea/
+.vscode/
+.claude/
+*.tsbuildinfo
+
+# PDF de test contenant des données personnelles réelles — ne jamais committer.
+resources/
