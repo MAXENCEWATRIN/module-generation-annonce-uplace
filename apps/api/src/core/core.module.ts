@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common';
 import { ADEME_DPE_GATEWAY } from './domain/_ports/ademe-dpe.gateway.port.js';
+import { ANNONCE_ASSISTANT } from './domain/_ports/annonce-assistant.port.js';
 import {
   DPE_DATA_EXTRACTOR,
 } from './domain/_ports/dpe-data-extractor.port.js';
 import { DPE_SOURCE_EXTRACTORS } from './domain/_ports/pdf-dpe-extractor.port.js';
 import { AdemeDpeAdapter } from './infrastructure/ademe/ademe-dpe.adapter.js';
+import { AnthropicAssistantAdapter } from './infrastructure/assistant/anthropic-assistant.adapter.js';
 import { AdemeSourceAdapter } from './infrastructure/ademe/ademe-source.adapter.js';
 import { DpeExtractionChainAdapter } from './infrastructure/pdf/dpe-extraction-chain.adapter.js';
 import { DpeNumberResolver } from './infrastructure/pdf/dpe-number.resolver.js';
@@ -38,6 +40,9 @@ import { AnnonceTextWriter } from './queries/_shared/annonce-text.writer.js';
 
     // === Accès ADEME (adapter derrière le port) ===
     { provide: ADEME_DPE_GATEWAY, useClass: AdemeDpeAdapter },
+
+    // === Assistant de rédaction (adapter interchangeable derrière un port neutre) ===
+    { provide: ANNONCE_ASSISTANT, useClass: AnthropicAssistantAdapter },
 
     // === Sources d'extraction (ordre = priorité : ADEME d'abord, PDF en repli) ===
     AdemeSourceAdapter,

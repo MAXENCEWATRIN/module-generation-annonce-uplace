@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { ademeConfig } from './config/ademe.config.js';
+import { assistantConfig } from './config/assistant.config.js';
 import { validateEnv } from './config/env.validation.js';
 import { CoreModule } from './core/core.module.js';
 import { DebugModule } from './debug/debug.module.js'; // ⚠️ TEMPORAIRE (debug) — retirer en prod
@@ -11,7 +12,7 @@ import { DebugModule } from './debug/debug.module.js'; // ⚠️ TEMPORAIRE (deb
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [ademeConfig],
+      load: [ademeConfig, assistantConfig],
       validate: validateEnv,
     }),
     ThrottlerModule.forRootAsync({

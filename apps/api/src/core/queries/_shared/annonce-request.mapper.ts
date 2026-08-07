@@ -23,6 +23,8 @@ export function toGenerateAnnonceInput(
     numeroDpe: dto.numeroDpe ?? null,
     agentName: dto.agentName ?? null,
     agencyName: dto.agencyName ?? null,
+    useAssistant: dto.useAssistant ?? false,
+    assistantBrief: dto.assistantBrief ?? null,
     rental:
       dto.transactionType === 'RENTAL'
         ? {

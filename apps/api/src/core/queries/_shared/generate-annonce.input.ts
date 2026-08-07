@@ -36,4 +36,12 @@ export interface GenerateAnnonceInput {
    */
   agentName?: string | null;
   agencyName?: string | null;
+  /**
+   * Assistant de rédaction (prettify uniquement) : si true, l'accroche est générée par
+   * l'IA à partir de `assistantBrief` + faits DPE. N'entre pas dans le DTO structuré.
+   * Repli déterministe transparent si l'IA échoue/est désactivée.
+   */
+  useAssistant?: boolean;
+  /** Consigne libre de l'agent, exploitée par l'assistant. */
+  assistantBrief?: string | null;
 }

@@ -33,6 +33,11 @@ const orPlaceholder = (s: string | null | undefined): string =>
 export interface AnnonceWriterMeta {
   agentName?: string | null;
   agencyName?: string | null;
+  /**
+   * Accroche fournie par l'assistant IA (facultatif). Présente et non vide -> remplace
+   * l'accroche déterministe (section 1). Toutes les autres sections restent déterministes.
+   */
+  hookOverride?: string | null;
 }
 
 const AGENT_PLACEHOLDER = '[NOM prénom]';
@@ -42,7 +47,7 @@ const AGENCY_PLACEHOLDER = '[agence]';
  * Rédige l'annonce en prose continue selon l'ordre imposé :
  * 0. introduction (agent/agence), 1. accroche, 2. description,
  * 3. infos locatives (si location), 4. mentions énergétiques obligatoires,
- * 5. formule de contact.
+ * 5. mention Géorisques (obligatoire, vente + location), 6. formule de contact.
  *
  * Algorithme pur (aucune IA) : toute donnée absente -> `[À COMPLÉTER]` (DPE)
  * ou crochet dédié (métadonnées de rédaction, ex. `[agence]`).
@@ -52,10 +57,11 @@ export class AnnonceTextWriter {
   write(annonce: Annonce, meta: AnnonceWriterMeta = {}): string {
     const sections = [
       this.introduction(annonce, meta),
-      this.hook(annonce),
+      this.resolveHook(annonce, meta),
       this.description(annonce.dpe),
       annonce.rental ? this.rentalInfo(annonce.rental) : null,
       this.energyMentions(annonce.dpe),
+      this.georisquesNotice(),
       this.contactClosing(meta),
     ].filter((s): s is string => s !== null && s.length > 0);
 
@@ -79,7 +85,13 @@ export class AnnonceTextWriter {
     return `N'hésitez pas à nous contacter pour une visite au plus tôt, à bientôt chez ${agency}.`;
   }
 
-  // 1. Accroche (2 à 4 lignes), sobre et factuelle.
+  // 1. Accroche : override IA si fourni (section 1 uniquement), sinon version déterministe.
+  private resolveHook(annonce: Annonce, meta: AnnonceWriterMeta): string {
+    const override = meta.hookOverride?.trim();
+    return override ? override : this.hook(annonce);
+  }
+
+  // 1bis. Accroche déterministe (2 à 4 lignes), sobre et factuelle.
   private hook(annonce: Annonce): string {
     const dpe = annonce.dpe;
     const type = dpe.propertyType ? PROPERTY_LABEL[dpe.propertyType] : PLACEHOLDER;
@@ -137,10 +149,10 @@ export class AnnonceTextWriter {
       rental.monthlyRentExcludingCharges.amount + rental.charges.amount.amount,
     );
     parts.push(
-      `Loyer mensuel : ${rent} hors charges par mois, soit ${cc} charges comprises.`,
+      `Loyer mensuel : ${rent}/mois hors charges, soit ${cc}/mois charges comprises (CC).`,
     );
     parts.push(
-      `Charges locatives : ${chargesAmount} par mois (${CHARGES_MODE_LABEL[rental.charges.settlementMode]}).`,
+      `Charges locatives : ${chargesAmount}/mois (${CHARGES_MODE_LABEL[rental.charges.settlementMode]}).`,
     );
 
     if (rental.securityDeposit) {
@@ -180,9 +192,7 @@ export class AnnonceTextWriter {
     ];
 
     if (dpe.isEnergySieve === true) {
-      sentences.push(
-        'Logement à consommation énergétique excessive (passoire thermique).',
-      );
+      sentences.push('Logement à consommation énergétique excessive.');
     }
 
     if (dpe.annualEnergyCostMinEur != null && dpe.annualEnergyCostMaxEur != null) {
@@ -197,10 +207,19 @@ export class AnnonceTextWriter {
           ? `environ ${euro.format(min)}`
           : `entre ${euro.format(min)} et ${euro.format(max)}`;
       sentences.push(
-        `Montant estimé des dépenses annuelles d'énergie : ${amount} par an${year}.`,
+        `Montant estimé des dépenses annuelles d'énergie pour un usage standard : ${amount} par an${year}.`,
       );
     }
 
     return sentences.join(' ');
+  }
+
+  // 5. Mention Géorisques — obligatoire (vente + location). Simple renvoi vers le site
+  //    officiel : aucune donnée de zone de risque n'est extraite/affirmée ici.
+  private georisquesNotice(): string {
+    return (
+      'Les informations sur les risques auxquels ce bien est exposé sont ' +
+      'disponibles sur le site Géorisques : www.georisques.gouv.fr.'
+    );
   }
 }
