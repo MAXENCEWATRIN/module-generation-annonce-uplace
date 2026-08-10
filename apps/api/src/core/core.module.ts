@@ -1,12 +1,24 @@
-import { Module } from '@nestjs/common';
+import { Logger, Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { AssistantConfig } from '../config/assistant.config.js';
 import { ADEME_DPE_GATEWAY } from './domain/_ports/ademe-dpe.gateway.port.js';
-import { ANNONCE_ASSISTANT } from './domain/_ports/annonce-assistant.port.js';
+import {
+  ANNONCE_ASSISTANT,
+  AnnonceAssistant,
+} from './domain/_ports/annonce-assistant.port.js';
 import {
   DPE_DATA_EXTRACTOR,
 } from './domain/_ports/dpe-data-extractor.port.js';
 import { DPE_SOURCE_EXTRACTORS } from './domain/_ports/pdf-dpe-extractor.port.js';
 import { AdemeDpeAdapter } from './infrastructure/ademe/ademe-dpe.adapter.js';
-import { AnthropicAssistantAdapter } from './infrastructure/assistant/anthropic-assistant.adapter.js';
+import {
+  ANTHROPIC_PROVIDER,
+  AnthropicAssistantAdapter,
+} from './infrastructure/assistant/anthropic-assistant.adapter.js';
+import {
+  OPENAI_PROVIDER,
+  OpenAiAssistantAdapter,
+} from './infrastructure/assistant/openai-assistant.adapter.js';
 import { AdemeSourceAdapter } from './infrastructure/ademe/ademe-source.adapter.js';
 import { DpeExtractionChainAdapter } from './infrastructure/pdf/dpe-extraction-chain.adapter.js';
 import { DpeNumberResolver } from './infrastructure/pdf/dpe-number.resolver.js';
@@ -42,7 +54,41 @@ import { AnnonceTextWriter } from './queries/_shared/annonce-text.writer.js';
     { provide: ADEME_DPE_GATEWAY, useClass: AdemeDpeAdapter },
 
     // === Assistant de rédaction (adapter interchangeable derrière un port neutre) ===
-    { provide: ANNONCE_ASSISTANT, useClass: AnthropicAssistantAdapter },
+    // Le fournisseur est choisi par configuration (ASSISTANT_PROVIDER) : le domaine et le
+    // query-handler ne connaissent que le port. Fournisseur inconnu → adapter par défaut,
+    // qui se neutralise en le signalant (accroche déterministe, jamais d'erreur au boot).
+    AnthropicAssistantAdapter,
+    OpenAiAssistantAdapter,
+    {
+      provide: ANNONCE_ASSISTANT,
+      useFactory: (
+        configService: ConfigService,
+        anthropic: AnthropicAssistantAdapter,
+        openai: OpenAiAssistantAdapter,
+      ): AnnonceAssistant => {
+        const cfg = configService.getOrThrow<AssistantConfig>('assistant');
+        const logger = new Logger('AnnonceAssistant');
+
+        if (!cfg.enabled) {
+          logger.log('Assistant désactivé (ASSISTANT_ENABLED=false) — accroche déterministe.');
+          return anthropic;
+        }
+        if (cfg.provider === OPENAI_PROVIDER) {
+          logger.log(`Assistant actif : OpenAI (modèle ${cfg.model}).`);
+          return openai;
+        }
+        if (cfg.provider === ANTHROPIC_PROVIDER) {
+          logger.log(`Assistant actif : Anthropic (modèle ${cfg.model}).`);
+          return anthropic;
+        }
+        logger.warn(
+          `ASSISTANT_PROVIDER=« ${cfg.provider} » inconnu (attendu : ${ANTHROPIC_PROVIDER} ou ` +
+            `${OPENAI_PROVIDER}) — l'assistant restera inactif (accroche déterministe).`,
+        );
+        return anthropic;
+      },
+      inject: [ConfigService, AnthropicAssistantAdapter, OpenAiAssistantAdapter],
+    },
 
     // === Sources d'extraction (ordre = priorité : ADEME d'abord, PDF en repli) ===
     AdemeSourceAdapter,

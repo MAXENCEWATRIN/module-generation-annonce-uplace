@@ -26,18 +26,31 @@ export interface AssistantConfig {
 const parseBool = (v: string | undefined, def: boolean): boolean =>
   v == null ? def : !['false', '0', 'no', 'off'].includes(v.trim().toLowerCase());
 
-export const assistantConfig = registerAs(
-  'assistant',
-  (): AssistantConfig => ({
+const DEFAULT_PROVIDER = 'anthropic';
+
+/**
+ * Défauts par fournisseur : renseigner ASSISTANT_PROVIDER + ASSISTANT_API_KEY suffit,
+ * sans avoir à connaître l'URL ni un nom de modèle. Surchargeables via l'environnement.
+ */
+const PROVIDER_DEFAULTS: Record<string, { baseUrl: string; model: string }> = {
+  anthropic: { baseUrl: 'https://api.anthropic.com', model: 'claude-haiku-4-5' },
+  openai: { baseUrl: 'https://api.openai.com', model: 'gpt-4o-mini' },
+};
+
+export const assistantConfig = registerAs('assistant', (): AssistantConfig => {
+  const provider =
+    process.env.ASSISTANT_PROVIDER?.trim().toLowerCase() || DEFAULT_PROVIDER;
+  const defaults = PROVIDER_DEFAULTS[provider] ?? PROVIDER_DEFAULTS[DEFAULT_PROVIDER];
+
+  return {
     enabled: parseBool(process.env.ASSISTANT_ENABLED, false),
-    provider: process.env.ASSISTANT_PROVIDER?.trim().toLowerCase() || 'anthropic',
-    model: process.env.ASSISTANT_MODEL?.trim() || 'claude-haiku-4-5',
+    provider,
+    model: process.env.ASSISTANT_MODEL?.trim() || defaults.model,
     apiKey: process.env.ASSISTANT_API_KEY?.trim() || null,
     baseUrl:
-      process.env.ASSISTANT_BASE_URL?.trim().replace(/\/+$/, '') ||
-      'https://api.anthropic.com',
+      process.env.ASSISTANT_BASE_URL?.trim().replace(/\/+$/, '') || defaults.baseUrl,
     timeoutMs: Number(process.env.ASSISTANT_TIMEOUT_MS ?? 12000),
     maxRetries: Number(process.env.ASSISTANT_MAX_RETRIES ?? 1),
     maxOutputTokens: Number(process.env.ASSISTANT_MAX_OUTPUT_TOKENS ?? 400),
-  }),
-);
+  };
+});
