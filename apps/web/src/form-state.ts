@@ -19,6 +19,9 @@ export interface FormState {
   /** Optionnels (texte prettify uniquement) : vides -> crochets à compléter manuellement. */
   agentName: string;
   agencyName: string;
+  /** Assistant de rédaction (texte prettify uniquement) : accroche générée par l'IA. */
+  useAssistant: boolean;
+  assistantBrief: string;
 }
 
 export const INITIAL_FORM: FormState = {
@@ -33,6 +36,8 @@ export const INITIAL_FORM: FormState = {
   numeroDpe: '',
   agentName: '',
   agencyName: '',
+  useAssistant: false,
+  assistantBrief: '',
 };
 
 /**
@@ -47,6 +52,12 @@ export function buildFormData(state: FormState, file: File): FormData {
   appendIfSet(fd, 'numeroDpe', state.numeroDpe);
   appendIfSet(fd, 'agentName', state.agentName);
   appendIfSet(fd, 'agencyName', state.agencyName);
+
+  // Assistant de rédaction : pertinent seulement pour le texte prettify (ignoré par le DTO).
+  if (state.useAssistant) {
+    fd.append('useAssistant', 'true');
+    appendIfSet(fd, 'assistantBrief', state.assistantBrief);
+  }
 
   if (state.transactionType === 'RENTAL') {
     fd.append('furnishing', state.furnishing);

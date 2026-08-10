@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsIn,
   IsNumber,
   IsOptional,
@@ -103,4 +104,23 @@ export class AnnonceRequestDto {
   @IsNumber({}, { message: 'inventoryFeesEntry doit être un nombre.' })
   @Min(0)
   inventoryFeesEntry?: number;
+
+  /**
+   * Assistant de rédaction (prettify) : true -> l'accroche est générée par l'IA.
+   * Envoyé en multipart -> normalisé depuis 'true'/'false'/'1'/'0'.
+   */
+  @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string'
+      ? ['true', '1', 'yes', 'on'].includes(value.trim().toLowerCase())
+      : value,
+  )
+  @IsBoolean({ message: 'useAssistant doit être un booléen.' })
+  useAssistant?: boolean;
+
+  /** Consigne libre pour l'assistant (bornée). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  assistantBrief?: string;
 }

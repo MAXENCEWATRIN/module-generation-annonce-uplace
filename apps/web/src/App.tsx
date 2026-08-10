@@ -8,6 +8,9 @@ import { PrettyResult } from './components/PrettyResult';
 import { StepCard } from './components/StepCard';
 import { Toast, useToast } from './components/Toast';
 import { Button } from './components/ui/button';
+import { Switch } from './components/ui/switch';
+import { Textarea } from './components/ui/textarea';
+import { Label } from './components/ui/label';
 import { UPLACE_LOGO_DATA_URI } from './logo';
 import { AdemeDebugPanel } from './debug/AdemeDebugPanel'; // ⚠️ TEMPORAIRE (debug)
 import { DebugPanel } from './debug/DebugPanel'; // ⚠️ TEMPORAIRE (debug)
@@ -75,6 +78,37 @@ export function App() {
           <AnnonceForm state={form} file={file} onChange={change} onFileChange={setFile} />
 
           <StepCard step={resultStep} title="Votre annonce">
+            <div className="border-input mb-4 rounded-[10px] border bg-muted/40 p-4">
+              <div className="flex items-center justify-between gap-3">
+                <Label htmlFor="useAssistant" className="cursor-pointer text-sm font-medium">
+                  Utiliser l'assistant d'annonce
+                  <span className="text-muted-foreground ml-1 font-normal">
+                    — accroche rédigée par l'IA
+                  </span>
+                </Label>
+                <Switch
+                  id="useAssistant"
+                  checked={form.useAssistant}
+                  onCheckedChange={(v) => change('useAssistant', v)}
+                  aria-label="Utiliser l'assistant d'annonce"
+                />
+              </div>
+              {form.useAssistant && (
+                <div className="mt-3">
+                  <Textarea
+                    rows={3}
+                    value={form.assistantBrief}
+                    placeholder="Consigne pour l'assistant : ambiance, points forts à valoriser, ton souhaité… (facultatif)"
+                    onChange={(e) => change('assistantBrief', e.target.value)}
+                  />
+                  <p className="text-muted-foreground mt-1.5 text-xs">
+                    Seule l'accroche est générée ; les mentions légales et les infos
+                    locatives restent inchangées. Repli automatique si l'IA est indisponible.
+                  </p>
+                </div>
+              )}
+            </div>
+
             <div className="mb-4 flex flex-wrap gap-2">
               <Button type="button" disabled={!canSubmit} onClick={() => void run('pretty')}>
                 <Sparkles className="size-4" />
