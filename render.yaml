@@ -13,8 +13,12 @@ services:
     plan: free
     region: frankfurt
     branch: main
+    # `--prod=false` est INDISPENSABLE : les variables ci-dessous s'appliquent aussi
+    # pendant le build, et pnpm saute les devDependencies quand NODE_ENV=production
+    # (« devDependencies: skipped because NODE_ENV is set to production »). Or TypeScript,
+    # Vite et le CLI Nest en sont — sans ce drapeau, le build échoue.
     # `pnpm -r build` respecte l'ordre du workspace : shared, puis api et web.
-    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm -r build
+    buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false && pnpm -r build
     startCommand: node apps/api/dist/main.js
     # Sonde publique, placée avant l'authentification Basic dans main.ts.
     healthCheckPath: /healthz
