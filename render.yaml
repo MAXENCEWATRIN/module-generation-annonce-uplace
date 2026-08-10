@@ -1,0 +1,61 @@
+# Déploiement Render — service unique servant l'API NestJS ET le front compilé.
+#
+# Une seule URL, donc aucun CORS à gérer et pas de VITE_API_URL à renseigner :
+# le front appelle /api en relatif, sur sa propre origine.
+#
+# Mise en place : Render > New > Blueprint, pointer sur ce dépôt. Les variables
+# marquées `sync: false` sont à saisir dans l'interface (elles ne transitent jamais
+# par le dépôt).
+services:
+  - type: web
+    name: uplace-module-annonce
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    # `pnpm -r build` respecte l'ordre du workspace : shared, puis api et web.
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm -r build
+    startCommand: node apps/api/dist/main.js
+    # Sonde publique, placée avant l'authentification Basic dans main.ts.
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: '20'
+      - key: NODE_ENV
+        value: production
+
+      # Front compilé servi par l'API (chemin relatif à la racine du dépôt).
+      - key: WEB_DIST_PATH
+        value: apps/web/dist
+
+      # ── Accès au déploiement de démonstration ────────────────────────
+      # Sans ces deux variables, le service est PUBLIC : n'importe qui peut
+      # consommer les quotas ADEME et le crédit du fournisseur d'assistant.
+      - key: BASIC_AUTH_USER
+        sync: false
+      - key: BASIC_AUTH_PASSWORD
+        sync: false
+
+      # ── Assistant de rédaction ───────────────────────────────────────
+      - key: ASSISTANT_ENABLED
+        value: 'true'
+      - key: ASSISTANT_PROVIDER
+        value: openai
+      # ⚠️ SECRET — à saisir dans l'interface Render, jamais ici.
+      - key: ASSISTANT_API_KEY
+        sync: false
+
+      # ── Intégration ADEME ────────────────────────────────────────────
+      - key: ADEME_ENABLED
+        value: 'true'
+      # Optionnelle : l'accès anonyme fonctionne, la clé relève seulement le quota.
+      - key: ADEME_API_KEY
+        sync: false
+
+      # ── Surface exposée ──────────────────────────────────────────────
+      # Redondant avec les défauts de production, mais explicite vaut mieux
+      # qu'implicite sur ce qui est ouvert au public.
+      - key: DEBUG_ENDPOINTS_ENABLED
+        value: 'false'
+      - key: SWAGGER_ENABLED
+        value: 'false'

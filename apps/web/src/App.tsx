@@ -18,6 +18,13 @@ import { buildFormData, INITIAL_FORM, type FormState } from './form-state';
 
 type View = 'main' | 'debug' | 'ademe';
 
+/**
+ * ⚠️ TEMPORAIRE (debug) — les panneaux de diagnostic ne sont rendus que si le build les
+ * active. Ils appellent /api/debug/*, fermé par défaut en production côté API : sans ce
+ * garde, un déploiement en ligne afficherait des onglets systématiquement en erreur.
+ */
+const DEBUG_PANELS_ENABLED = import.meta.env.VITE_ENABLE_DEBUG === 'true';
+
 export function App() {
   const [view, setView] = useState<View>('main');
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
@@ -62,7 +69,7 @@ export function App() {
         <img src={UPLACE_LOGO_DATA_URI} alt="uplace" className="block h-8" />
       </header>
 
-      {view === 'main' ? (
+      {view === 'main' || !DEBUG_PANELS_ENABLED ? (
         <main className="mx-auto max-w-[880px] px-5 pt-8 pb-20">
           <div className="mb-6 text-center">
             <h1 className="text-[30px] font-bold tracking-tight">
@@ -167,7 +174,7 @@ export function App() {
             {dto && <AnnonceResult dto={dto} />}
           </StepCard>
 
-          <DebugLinks onOpen={setView} />
+          {DEBUG_PANELS_ENABLED && <DebugLinks onOpen={setView} />}
         </main>
       ) : (
         <main className="mx-auto max-w-[980px] px-5 pt-8 pb-20">
